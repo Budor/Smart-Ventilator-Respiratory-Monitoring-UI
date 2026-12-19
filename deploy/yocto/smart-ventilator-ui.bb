@@ -9,8 +9,8 @@ S = "${WORKDIR}/git"
 
 inherit qt6-cmake systemd
 
-DEPENDS += "qtdeclarative qtquickcontrols2 qtmultimedia qtsql qtvirtualkeyboard"
-RDEPENDS:${PN} += "qtdeclarative-qmlplugins qtquickcontrols2-qmlplugins qtsql-sqlite qtvirtualkeyboard qtvirtualkeyboard-qmlplugins"
+DEPENDS += "qtdeclarative qtdeclarative-native qtmultimedia qtbase qtvirtualkeyboard"
+RDEPENDS:${PN} += "qtdeclarative-qmlplugins qtbase-plugins qtvirtualkeyboard qtvirtualkeyboard-qmlplugins"
 
 EXTRA_OECMAKE += "-DAPP_VERSION=${PV} -DBUILD_ID=${SRCPV}"
 
@@ -28,3 +28,8 @@ do_install:append() {
 
 SYSTEMD_SERVICE:${PN} = "smart-ventilator-ui.service"
 SYSTEMD_AUTO_ENABLE:${PN} = "enable"
+
+FILES:${PN} += " \
+    ${systemd_system_unitdir}/smart-ventilator-gpu-power.service \
+    ${datadir}/licenses/${PN}/* \
+"
