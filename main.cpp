@@ -1,4 +1,5 @@
 #include <QGuiApplication>
+#include <QFontDatabase>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QQuickStyle>
@@ -20,9 +21,18 @@ int main(int argc, char *argv[])
     QCoreApplication::setAttribute(Qt::AA_EnableHighDpiScaling);
 #endif
     qputenv("QT_QUICK_CONTROLS_STYLE", QByteArray("Basic"));
+    qputenv("QT_IM_MODULE", QByteArray("qtvirtualkeyboard"));
+    qputenv("QT_VIRTUALKEYBOARD_DESKTOP_DISABLE", QByteArray("1"));
     QQuickStyle::setStyle(QStringLiteral("Basic"));
 
     QGuiApplication app(argc, argv);
+    const int chineseFont = QFontDatabase::addApplicationFont(
+        QStringLiteral(":/assets/fonts/DroidSansFallbackFull.ttf"));
+    const QStringList chineseFamilies = QFontDatabase::applicationFontFamilies(chineseFont);
+    if (!chineseFamilies.isEmpty())
+        QFontDatabase::addApplicationFallbackFontFamily(QChar::Script_Han, chineseFamilies.first());
+    else
+        qWarning() << "Chinese fallback font could not be loaded";
     QCoreApplication::setOrganizationName(QStringLiteral("AlsonsTechnology"));
     QCoreApplication::setApplicationName(QStringLiteral("SmartVentilatorDemo"));
 

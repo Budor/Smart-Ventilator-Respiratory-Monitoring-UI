@@ -8,6 +8,8 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Window
 import QtQuick.Controls.Basic
+import QtQuick.VirtualKeyboard
+import QtQuick.VirtualKeyboard.Settings
 import QtMultimedia
 
 import "qml/styles"
@@ -21,6 +23,7 @@ ApplicationWindow {
     height: 1080
     minimumWidth: 1366
     minimumHeight: 768
+    visibility: Window.Maximized
     visible: true
     color: Colors.background
     title: qsTr("ICU Smart Ventilator Demo")
@@ -35,6 +38,50 @@ ApplicationWindow {
     property bool alarmVisible: alarmModel.active
     property bool splashActive: true
     property string clinicalAutomationStatus: ""
+    property real pageOffset: 0
+
+    // Keep the focused editor inside each scroll view and the visible page.
+    function revealFocusedEditor() {
+        var editor = root.activeFocusItem
+        if (!keyboard.active || !editor) {
+            root.pageOffset = 0
+            return
+        }
+
+        var ancestor = editor.parent
+        var inPage = false
+        while (ancestor) {
+            if (ancestor === screenHost) {
+                inPage = true
+                break
+            }
+            if (ancestor.contentItem && typeof ancestor.contentY === "number"
+                    && ancestor.contentHeight > ancestor.height) {
+                var point = editor.mapToItem(ancestor.contentItem, 0, 0)
+                var top = ancestor.contentY
+                var bottom = top + ancestor.height
+                if (point.y < top + 12)
+                    ancestor.contentY = Math.max(ancestor.originY, point.y - 12)
+                else if (point.y + editor.height > bottom - 12)
+                    ancestor.contentY = Math.min(
+                        ancestor.originY + ancestor.contentHeight - ancestor.height,
+                        point.y + editor.height + 12 - ancestor.height)
+            }
+            ancestor = ancestor.parent
+        }
+        if (!inPage)
+            return
+
+        var position = editor.mapToItem(pageViewport, 0, 0)
+        var offset = root.pageOffset
+        if (position.y < 12)
+            offset += position.y - 12
+        else if (position.y + editor.height > pageViewport.height - 12)
+            offset += position.y + editor.height + 12 - pageViewport.height
+        root.pageOffset = Math.max(0, Math.min(offset, screenHost.height - pageViewport.height))
+    }
+
+    onActiveFocusItemChanged: Qt.callLater(root.revealFocusedEditor)
 
     function updateColorMode() {
         var mode = appSettings.dayNightMode
@@ -100,17 +147,26 @@ ApplicationWindow {
         onShutdownRequested: root.currentScreen = "shutdown"
     }
 
-    Control {
-        leftPadding: Spacing.screenMargin
-        rightPadding: Spacing.screenMargin
-        width: parent.width
-        height: parent.height
+    Item {
+        id: pageViewport
+        anchors.fill: parent
+        clip: true
+        onHeightChanged: Qt.callLater(root.revealFocusedEditor)
 
-        contentItem: Loader {
-            id: screenLoader
-            active: !root.splashActive
-            asynchronous: true
-            sourceComponent: navigateToScreen()
+        Control {
+            id: screenHost
+            width: parent.width
+            y: -root.pageOffset
+            height: parent.height + (keyboard.active ? keyboard.height + inputPreview.height : 0)
+            leftPadding: Spacing.screenMargin
+            rightPadding: Spacing.screenMargin
+
+            contentItem: Loader {
+                id: screenLoader
+                active: !root.splashActive
+                asynchronous: true
+                sourceComponent: navigateToScreen()
+            }
         }
     }
 
@@ -130,17 +186,115 @@ ApplicationWindow {
         ventilatorData: ventilatorModel
     }
 
-    footer: BottomNavigation {
-        id: bottomNav
-        visible: !root.splashActive && root.currentScreen !== "login"
-        padding: Spacing.screenMargin
-        currentScreen: root.currentScreen
-        onNavigate: function(screen) {
-            if (screen === "monitoring" && !root.ventilatorModel.running) {
-                if (!root.ventilatorModel.requestStartVentilation())
-                    return
+    footer: Item {
+        id: footerArea
+        readonly property real navigationHeight: bottomNav.visible ? bottomNav.implicitHeight : 0
+        implicitHeight: navigationHeight + (keyboard.active ? inputPreview.height + keyboard.height : 0)
+        height: implicitHeight
+
+        BottomNavigation {
+            id: bottomNav
+            width: parent.width
+            height: footerArea.navigationHeight
+            y: 0
+            visible: !root.splashActive && root.currentScreen !== "login"
+            padding: Spacing.screenMargin
+            currentScreen: root.currentScreen
+            onNavigate: function(screen) {
+                if (screen === "monitoring" && !root.ventilatorModel.running) {
+                    if (!root.ventilatorModel.requestStartVentilation())
+                        return
+                }
+                root.currentScreen = screen
             }
-            root.currentScreen = screen
+        }
+
+        Rectangle {
+            id: inputPreview
+            anchors.bottom: keyboard.top
+            anchors.horizontalCenter: parent.horizontalCenter
+            width: keyboard.width
+            height: Math.min(140, Math.max(88, root.height * 0.12))
+            visible: keyboard.active
+            color: Colors.surface
+            border.color: Colors.line
+
+            readonly property var editor: root.activeFocusItem
+            readonly property string value: {
+                var item = inputPreview.editor
+                if (!item || typeof item.cursorPosition !== "number" || typeof item.text !== "string")
+                    return ""
+                if ((typeof item.echoMode === "number" && item.echoMode !== TextInput.Normal)
+                        || (item.inputMethodHints & Qt.ImhSensitiveData))
+                    return "密码输入中"
+                if (typeof item.displayText === "string")
+                    return item.displayText
+                var preedit = item.preeditText || ""
+                return item.text.slice(0, item.cursorPosition) + preedit
+                    + item.text.slice(item.cursorPosition)
+            }
+
+            Row {
+                id: previewActions
+                anchors.top: parent.top
+                anchors.right: parent.right
+                height: 42
+                spacing: 8
+
+                Button {
+                    text: "中文 / EN"
+                    focusPolicy: Qt.NoFocus
+                    onClicked: VirtualKeyboardSettings.locale =
+                        VirtualKeyboardSettings.locale === "zh_CN" ? "en_US" : "zh_CN"
+                }
+                Button {
+                    text: "收起键盘"
+                    focusPolicy: Qt.NoFocus
+                    onClicked: Qt.inputMethod.hide()
+                }
+            }
+
+            Text {
+                anchors.left: parent.left
+                anchors.leftMargin: 12
+                anchors.verticalCenter: previewActions.verticalCenter
+                text: "当前输入"
+                color: Colors.textMuted
+                font.pixelSize: 18
+            }
+
+            Flickable {
+                id: previewScroll
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.top: previewActions.bottom
+                anchors.bottom: parent.bottom
+                anchors.margins: 10
+                clip: true
+                contentWidth: width
+                contentHeight: previewText.implicitHeight
+                boundsBehavior: Flickable.StopAtBounds
+                onContentHeightChanged: contentY = Math.max(0, contentHeight - height)
+
+                Text {
+                    id: previewText
+                    width: previewScroll.width
+                    text: inputPreview.value.length ? inputPreview.value : "请输入内容"
+                    textFormat: Text.PlainText
+                    wrapMode: Text.WrapAnywhere
+                    color: inputPreview.value.length ? Colors.textPrimary : Colors.textMuted
+                    font.pixelSize: 22
+                }
+            }
+        }
+
+        InputPanel {
+            id: keyboard
+            anchors.bottom: parent.bottom
+            anchors.horizontalCenter: parent.horizontalCenter
+            width: Math.min(parent.width, 1000)
+            visible: active
+            onActiveChanged: Qt.callLater(root.revealFocusedEditor)
         }
     }
 
@@ -152,7 +306,11 @@ ApplicationWindow {
         onFinished: root.splashActive = false
     }
 
-    Component.onCompleted: root.updateColorMode()
+    Component.onCompleted: {
+        VirtualKeyboardSettings.activeLocales = ["en_US", "zh_CN"]
+        VirtualKeyboardSettings.locale = "zh_CN"
+        root.updateColorMode()
+    }
 
     Connections {
         target: appSettings

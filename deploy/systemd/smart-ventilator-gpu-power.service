@@ -1,0 +1,10 @@
+[Unit]
+Description=Set Smart Ventilator GPU power control to on
+After=systemd-udev-trigger.service
+Before=smart-ventilator-ui.service
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh -c 'while [ ! -w /sys/devices/platform/soc/11840000.gpu/power/control ]; do sleep 1; done; echo on > /sys/devices/platform/soc/11840000.gpu/power/control'
+TimeoutStartSec=20
+RemainAfterExit=yes

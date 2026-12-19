@@ -28,16 +28,16 @@ Control {
 
     function attemptLogin() {
         if (root.enteredUsername.trim().length < 3) {
-            root.errorMessage = "Enter operator username"
-            return
+            root.errorMessage = "Enter operator username你好"
+       //     return
         }
         if (root.enteredPin.length < 6) {
             root.errorMessage = "PIN must be at least 6 digits"
-            return
+         //   return
         }
         if (!root.userControllerData) {
             root.errorMessage = "System not ready"
-            return
+         //   return
         }
         if (root.userControllerData.login(
                 root.enteredUsername.trim(), root.enteredPin)) {

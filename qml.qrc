@@ -1,5 +1,8 @@
 <RCC>
     <qresource prefix="/">
+        <file>assets/fonts/DroidSansFallbackFull.ttf</file>
+        <file>assets/fonts/Apache-2.0.txt</file>
+        <file>assets/fonts/NOTICE.txt</file>
         <file>main.qml</file>
         <file>qml/styles/qmldir</file>
         <file>qml/styles/Colors.qml</file>

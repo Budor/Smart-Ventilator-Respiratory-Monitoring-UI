@@ -54,9 +54,9 @@ Ethernet interfaces while keeping the QML-facing API contract unchanged.
 | Layer         | Technology                              |
 |---------------|-----------------------------------------|
 | Language      | C++17, QML                              |
-| Framework     | Qt 6.8 (QtQuick, QtQuickControls, QtSql)|
+| Framework     | Qt 6.8 (Qt Quick, Controls 2, SQL, Multimedia) |
 | Database      | SQLite (via Qt SQL module)              |
-| Build System  | qmake (.pro file)                       |
+| Build System  | CMake                                    |
 | Documentation | Doxygen                                 |
 | Style         | QtQuick Controls Basic style            |
 | Target        | Desktop (1920x1080 primary, 1366x768 minimum) |
@@ -68,7 +68,7 @@ Ethernet interfaces while keeping the QML-facing API contract unchanged.
 MedicalProject/
 |-- main.cpp                            Application entry point
 |-- main.qml                            Root ApplicationWindow and screen router
-|-- MedicalProject.pro                  qmake project configuration
+|-- CMakeLists.txt                      CMake project configuration
 |-- qml.qrc                            QML and asset resource manifest
 |-- Doxyfile                            Doxygen configuration
 |
@@ -203,9 +203,9 @@ operator audit events, patient profile changes). DatabaseManager handles schema
 creation, compatibility migrations, asynchronous writes, and a tamper-evident
 event hash chain.
 
-**Build metadata** comes from qmake defines. CI should pass `APP_VERSION` and
-`BUILD_ID` environment variables before running qmake. Local builds default to
-`0.1.0-dev` and `local`.
+**Build metadata** comes from CMake definitions. CI can pass `APP_VERSION` and
+`BUILD_ID` as CMake cache variables or environment variables. Local builds
+default to `0.1.0-dev` and `local`.
 
 
 ## Screens
@@ -229,54 +229,117 @@ event hash chain.
 
 ### Prerequisites
 
-- Qt 6.8 or later (with QtQuick, QtQuickControls2, and QtSql modules)
+- Qt 6.8 or later (with Qt Quick, Qt Quick Controls 2, Qt SQL, and Qt
+  Multimedia modules)
+- CMake 3.21 or later
 - C++17 compatible compiler (GCC 9+, Clang 10+, MSVC 2019+)
-- qmake (included with Qt installation)
 
 ### Build Steps
 
 ```bash
 # Clone the repository
 git clone <repository-url>
-cd MedicalProject
+cd Smart-Ventilator-Respiratory-Monitoring-UI
 
-# Create a build directory
-mkdir build && cd build
-
-# Run qmake (adjust path to your Qt installation)
-qmake ../MedicalProject.pro
-
-# Build
-make -j$(nproc)
+# Configure and build for a native desktop Qt installation
+cmake --preset native
+cmake --build --preset native
 
 # Run
-./MedicalProject
+./build/native-x86_64/MedicalProject
 ```
 
-To inject build metadata:
+In VS Code, choose `Native x86_64 (system Qt)` or `Yocto ARM64` from
+**CMake: Select Configure Preset**. The presets use separate output directories
+so binaries for different architectures are not confused.
+The ARM64 executable must run on an ARM64 target; it cannot run directly on an
+x86_64 desktop or virtual machine.
+
+To cross-compile for the Yocto ARM64 target, source the SDK environment before
+starting VS Code so `OECORE_NATIVE_SYSROOT` is available, then select the
+`Yocto ARM64` preset for release builds, or `Yocto ARM64 Debug (remote)` to
+debug on the device. The debug preset keeps symbols and sets the target-side
+install directory to `/tmp/MedicalProject`; CMake's install rule lets Qt
+Creator determine the remote executable path:
 
 ```bash
-APP_VERSION=1.2.0 BUILD_ID="$GIT_COMMIT" qmake ../MedicalProject.pro
-make -j$(nproc)
+source /path/to/environment-setup-cortexa55-poky-linux
+cmake --preset yocto-arm64
+cmake --build --preset yocto-arm64
+
+# Debug build for Qt Creator remote run/debug
+cmake --preset yocto-arm64-debug
+cmake --build --preset yocto-arm64-debug
 ```
+
+In Qt Creator, configure the device connection and select the
+`Yocto ARM64 Debug (remote)` kit/build configuration, then run CMake configure
+again so Qt Creator refreshes its deployment and run settings. In **Projects >
+Deploy**, confirm `MedicalProject` is copied to `/tmp/MedicalProject`. In
+**Projects > Run**, select the detected `MedicalProject` executable; its device
+path should be `/tmp/MedicalProject/MedicalProject`. If the run configuration
+still has no executable, add that full path as the remote executable, then
+enable the debugger.
+
+The local Qt Creator project settings provide two build configurations under
+the Yocto kit. In **Projects > Build Settings**, select `Debug` or `Release`.
+Each configuration deploys its own executable to
+`/tmp/MedicalProject/MedicalProject` on the device. Stop the running application
+before switching, then run or debug to build and deploy the selected version.
+Check that **Always deploy project before running** is enabled in
+**Preferences > Build & Run > General**.
+
+To start Qt Creator with the Yocto SDK environment and open this project, run:
+
+```bash
+./scripts/open-qtcreator-yocto.sh
+```
+
+You can also double-click `scripts/Qt Creator Yocto.desktop` to load the SDK
+environment and open this project. The launcher uses this checkout's absolute
+path, so update it if the repository is moved.
+
+Close any already-running Qt Creator instance first so it inherits the SDK
+environment. The script accepts Qt Creator arguments, such as a project path,
+when needed. It starts Qt Creator in the background and prints the log file
+path under `/tmp`.
+
+To open the project in Qt Creator with the native desktop Qt environment, run:
+
+```bash
+./scripts/open-qtcreator-native.sh
+```
+
+This launcher uses the Qt installation at `~/Qt/6.9.2/gcc_64`. Set
+`QT_NATIVE_ROOT` or `QTCREATOR_BIN` if Qt is installed elsewhere. It clears
+Yocto compiler environment variables so the native Qt Creator session does not
+inherit the ARM cross-compiler configuration. It also starts Qt Creator in the
+background and prints its log file path under `/tmp`.
+
+For desktop builds, install Qt 6.8 with the Quick, Quick Controls 2, SQL, and
+Multimedia modules, then set `CMAKE_PREFIX_PATH` to that installation when
+needed. Build metadata can be provided with `-DAPP_VERSION=...` and
+`-DBUILD_ID=...`.
 
 ### macOS
 
 ```bash
-mkdir build && cd build
-/path/to/Qt/6.8.x/macos/bin/qmake ../MedicalProject.pro
-make -j$(sysctl -n hw.ncpu)
-open MedicalProject.app
+cmake -S . -B build/native-x86_64 -DCMAKE_PREFIX_PATH=/path/to/Qt/6.8.x/macos
+cmake --build build/native-x86_64 --parallel
+./build/native-x86_64/MedicalProject
 ```
 
 ### Windows (MSVC)
 
 ```cmd
-mkdir build && cd build
-C:\Qt\6.8.x\msvc2019_64\bin\qmake ..\MedicalProject.pro
-nmake
-MedicalProject.exe
+cmake -S . -B build\native-x86_64 -DCMAKE_PREFIX_PATH=C:\Qt\6.8.x\msvc2019_64
+cmake --build build\native-x86_64 --config Release
+build\native-x86_64\Release\MedicalProject.exe
 ```
+
+VS Code uses the CMake Tools configuration provider and the generated
+`compile_commands.json` so C++ IntelliSense diagnostics use the same compiler
+flags and include paths as the CMake build.
 
 
 ## Configuration
@@ -307,6 +370,26 @@ doxygen Doxyfile
 open docs/html/index.html
 ```
 
+
+## Touch Keyboard
+
+Tap a text field to open the embedded Qt Virtual Keyboard. Use the
+`中文 / EN` button to switch between Simplified Chinese Pinyin and English,
+and `收起键盘` to hide the keyboard. Numeric fields use their input hints to
+request a numeric layout. The application includes a Chinese fallback font.
+
+The Yocto image needs Qt Virtual Keyboard's platform and QML plugins, including
+Pinyin and the `zh_CN` layout. For meta-qt6, enable `lang-zh_CN` and
+`lang-en_US` in the `qtvirtualkeyboard` recipe's `PACKAGECONFIG` if the image
+does not already include these languages. For example, in the image build's
+`local.conf`:
+
+```bitbake
+PACKAGECONFIG:append:pn-qtvirtualkeyboard = " lang-zh_CN lang-en_US"
+```
+
+See [Qt Licensing Notes](docs/QT_LICENSING_NOTES.md) for the module and font
+licenses.
 
 ## Embedded Deployment
 

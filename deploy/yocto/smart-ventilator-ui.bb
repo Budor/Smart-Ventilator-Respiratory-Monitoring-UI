@@ -2,17 +2,17 @@ SUMMARY = "Smart Ventilator Qt HMI"
 DESCRIPTION = "Qt/QML ventilator HMI simulator with SQLite audit persistence"
 LICENSE = "CLOSED"
 
-SRC_URI = "git://example.invalid/smart-ventilator-ui.git;protocol=https;branch=main"
+SRC_URI = "git://github.com/Budor/Smart-Ventilator-Respiratory-Monitoring-UI.git;protocol=https;branch=main"
 SRCREV = "${AUTOREV}"
 
 S = "${WORKDIR}/git"
 
-inherit qmake6 systemd
+inherit qt6-cmake systemd
 
-DEPENDS += "qtdeclarative qtquickcontrols2 qtmultimedia qtsql"
-RDEPENDS:${PN} += "qtdeclarative-qmlplugins qtquickcontrols2-qmlplugins qtsql-sqlite"
+DEPENDS += "qtdeclarative qtquickcontrols2 qtmultimedia qtsql qtvirtualkeyboard"
+RDEPENDS:${PN} += "qtdeclarative-qmlplugins qtquickcontrols2-qmlplugins qtsql-sqlite qtvirtualkeyboard qtvirtualkeyboard-qmlplugins"
 
-EXTRA_QMAKEVARS_PRE += "APP_VERSION=${PV} BUILD_ID=${SRCPV}"
+EXTRA_OECMAKE += "-DAPP_VERSION=${PV} -DBUILD_ID=${SRCPV}"
 
 do_install:append() {
     install -d ${D}${bindir}
@@ -20,6 +20,10 @@ do_install:append() {
 
     install -d ${D}${systemd_system_unitdir}
     install -m 0644 ${S}/deploy/systemd/smart-ventilator-ui.service ${D}${systemd_system_unitdir}/
+    install -m 0644 ${S}/deploy/systemd/smart-ventilator-gpu-power.service ${D}${systemd_system_unitdir}/
+
+    install -d ${D}${datadir}/licenses/${PN}
+    install -m 0644 ${S}/assets/fonts/Apache-2.0.txt ${S}/assets/fonts/NOTICE.txt ${D}${datadir}/licenses/${PN}/
 }
 
 SYSTEMD_SERVICE:${PN} = "smart-ventilator-ui.service"

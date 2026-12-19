@@ -1,0 +1,54 @@
+{
+    "version": 3,
+    "cmakeMinimumRequired": {
+        "major": 3,
+        "minor": 21,
+        "patch": 0
+    },
+    "configurePresets": [
+        {
+            "name": "native",
+            "displayName": "Native x86_64 (system Qt)",
+            "binaryDir": "${sourceDir}/build/native-x86_64",
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Debug",
+                "CMAKE_IGNORE_PREFIX_PATH": "/opt/rz-vlp/5.0.11/sysroots/x86_64-pokysdk-linux/usr"
+            }
+        },
+        {
+            "name": "yocto-arm64",
+            "displayName": "Yocto ARM64",
+            "binaryDir": "${sourceDir}/build/yocto-arm64",
+            "toolchainFile": "${sourceDir}/cmake/toolchains/yocto-arm64.cmake",
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Release",
+                "MEDICALPROJECT_INSTALL_DIR": "/tmp/MedicalProject"
+            }
+        },
+        {
+            "name": "yocto-arm64-debug",
+            "displayName": "Yocto ARM64 Debug (remote)",
+            "binaryDir": "${sourceDir}/build/yocto-arm64-debug",
+            "toolchainFile": "${sourceDir}/cmake/toolchains/yocto-arm64.cmake",
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Debug",
+                "MEDICALPROJECT_INSTALL_DIR": "/tmp/MedicalProject"
+            }
+        }
+    ],
+    "buildPresets": [
+        {
+            "name": "native",
+            "configurePreset": "native"
+        },
+        {
+            "name": "yocto-arm64",
+            "configurePreset": "yocto-arm64"
+        },
+        {
+            "name": "yocto-arm64-debug",
+            "configurePreset": "yocto-arm64-debug"
+        }
+    ]
+}
+ 
